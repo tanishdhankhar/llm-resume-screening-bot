@@ -4,3 +4,6 @@ venv/
 __pycache__/
 *.pyc
 *.db
+data/
+logs/
+resume_screening.db

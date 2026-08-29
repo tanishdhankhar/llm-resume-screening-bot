@@ -1,0 +1,12 @@
+.git
+.gitignore
+venv/
+__pycache__/
+*.pyc
+.env
+*.db
+data/
+logs/
+.pytest_cache/
+tests/
+PLAN.md

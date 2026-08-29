@@ -36,6 +36,8 @@ class Resume(Base):
     total_years_experience = Column(Float, default=0)
     is_analyzed = Column(Boolean, default=False)
     analyzed_at = Column(DateTime, nullable=True)
+    raw_llm_output = Column(JSON, nullable=True)
+    llm_model = Column(String, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     
     candidate = relationship("Candidate", back_populates="resumes")
@@ -52,9 +54,11 @@ class JobPosting(Base):
     required_skills = Column(JSON)
     min_years = Column(Float, default=0)
     is_active = Column(Boolean, default=True)
+    raw_llm_output = Column(JSON, nullable=True)
+    llm_model = Column(String, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
-    
+
     applications = relationship("Application", back_populates="job_posting", cascade="all, delete-orphan")
 
 class Application(Base):
@@ -71,6 +75,7 @@ class Application(Base):
     project_score = Column(Float)
     matched_skills = Column(JSON)
     project_analysis = Column(JSON)
+    weights_used = Column(JSON, nullable=True)
     status = Column(String, default="pending")
     notes = Column(Text, nullable=True)
     applied_at = Column(DateTime, default=datetime.utcnow)

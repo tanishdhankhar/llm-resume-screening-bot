@@ -20,11 +20,11 @@ def extract_contact_info(text: str) -> Dict[str, Optional[str]]:
     
     linkedin_pattern = r'linkedin\.com/in/[\w-]+'
     linkedins = re.findall(linkedin_pattern, text, re.IGNORECASE)
-    linkedin = f"<https://{linkedins>[0]}" if linkedins else None
-    
+    linkedin = f"https://{linkedins[0]}" if linkedins else None
+
     github_pattern = r'github\.com/[\w-]+'
     githubs = re.findall(github_pattern, text, re.IGNORECASE)
-    github = f"<https://{githubs>[0]}" if githubs else None
+    github = f"https://{githubs[0]}" if githubs else None
     
     lines = text.split('\n')[:5]
     name = None

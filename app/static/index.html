@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Resume Screening</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #171a21;
+    --border: #2a2f3a;
+    --text: #e6e9ef;
+    --muted: #9aa3b2;
+    --accent: #5b8cff;
+    --good: #3ecf8e;
+    --bad: #ff6b6b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+  }
+  header {
+    padding: 20px 24px;
+    border-bottom: 1px solid var(--border);
+  }
+  header h1 { margin: 0; font-size: 18px; font-weight: 600; }
+  header p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+  main {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 24px;
+    display: grid;
+    gap: 20px;
+  }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px;
+  }
+  label {
+    display: block;
+    font-size: 13px;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+  input[type="text"], input[type="password"], textarea {
+    width: 100%;
+    background: #0d0f14;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text);
+    padding: 10px 12px;
+    font-size: 14px;
+    font-family: inherit;
+  }
+  textarea { min-height: 120px; resize: vertical; }
+  .row { display: grid; gap: 14px; margin-bottom: 14px; }
+  .two-col { grid-template-columns: 1fr 1fr; }
+  input[type="file"] {
+    width: 100%;
+    padding: 10px 0;
+    color: var(--muted);
+    font-size: 13px;
+  }
+  button {
+    background: var(--accent);
+    color: white;
+    border: none;
+    border-radius: 6px;
+    padding: 11px 18px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  .status { font-size: 13px; color: var(--muted); margin-top: 10px; min-height: 18px; }
+  .status.error { color: var(--bad); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.03em; }
+  .score { font-weight: 700; }
+  .score.high { color: var(--good); }
+  .score.low { color: var(--bad); }
+  .pill {
+    display: inline-block;
+    background: #232838;
+    border-radius: 999px;
+    padding: 2px 8px;
+    font-size: 11px;
+    margin: 2px 3px 0 0;
+    color: var(--muted);
+  }
+  .contact { font-size: 12px; color: var(--muted); }
+  .contact a { color: var(--accent); text-decoration: none; }
+  .summary-line { font-size: 13px; color: var(--muted); margin-bottom: 12px; }
+  .failed-item { font-size: 13px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+  .failed-item .fname { color: var(--text); }
+  .failed-item .reason { color: var(--bad); }
+  #results-panel, #failed-panel { display: none; }
+  footer { text-align: center; color: var(--muted); font-size: 12px; padding: 24px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Resume Screening</h1>
+  <p>Upload resumes, paste a job description, get a ranked, explainable match.</p>
+</header>
+
+<main>
+  <div class="panel">
+    <div class="row">
+      <div>
+        <label for="apiKey">API key (leave blank if the server has no API_KEY configured)</label>
+        <input type="password" id="apiKey" placeholder="X-API-Key">
+      </div>
+    </div>
+    <div class="row two-col">
+      <div>
+        <label for="jobTitle">Job title (optional)</label>
+        <input type="text" id="jobTitle" placeholder="e.g. Backend Engineer">
+      </div>
+      <div>
+        <label for="resumeFiles">Resumes (.pdf / .docx, up to 50)</label>
+        <input type="file" id="resumeFiles" multiple accept=".pdf,.docx">
+      </div>
+    </div>
+    <div class="row">
+      <div>
+        <label for="jobDescription">Job description</label>
+        <textarea id="jobDescription" placeholder="Paste the job description here..."></textarea>
+      </div>
+    </div>
+    <button id="submitBtn">Run match</button>
+    <div class="status" id="status"></div>
+  </div>
+
+  <div class="panel" id="results-panel">
+    <div class="summary-line" id="summaryLine"></div>
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Candidate</th>
+          <th>Score</th>
+          <th>Contact</th>
+          <th>Matched skills</th>
+          <th>Projects</th>
+        </tr>
+      </thead>
+      <tbody id="resultsBody"></tbody>
+    </table>
+  </div>
+
+  <div class="panel" id="failed-panel">
+    <div class="summary-line">Could not be scored</div>
+    <div id="failedBody"></div>
+  </div>
+</main>
+
+<footer>Prototype UI — not for production HR use without auth, real user accounts, and org data isolation. See PLAN.md.</footer>
+
+<script>
+(function () {
+  const apiKeyInput = document.getElementById('apiKey');
+  const jobTitleInput = document.getElementById('jobTitle');
+  const jobDescriptionInput = document.getElementById('jobDescription');
+  const resumeFilesInput = document.getElementById('resumeFiles');
+  const submitBtn = document.getElementById('submitBtn');
+  const statusEl = document.getElementById('status');
+  const resultsPanel = document.getElementById('results-panel');
+  const resultsBody = document.getElementById('resultsBody');
+  const summaryLine = document.getElementById('summaryLine');
+  const failedPanel = document.getElementById('failed-panel');
+  const failedBody = document.getElementById('failedBody');
+
+  try {
+    const savedKey = localStorage.getItem('resumeScreeningApiKey');
+    if (savedKey) apiKeyInput.value = savedKey;
+  } catch (e) { /* localStorage unavailable — fine, just won't persist */ }
+
+  function escapeHtml(str) {
+    const div = document.createElement('div');
+    div.textContent = str == null ? '' : String(str);
+    return div.innerHTML;
+  }
+
+  function setStatus(message, isError) {
+    statusEl.textContent = message || '';
+    statusEl.className = 'status' + (isError ? ' error' : '');
+  }
+
+  function renderContact(contact) {
+    if (!contact) return '<span class="contact">—</span>';
+    const parts = [];
+    if (contact.email) parts.push(escapeHtml(contact.email));
+    if (contact.phone) parts.push(escapeHtml(contact.phone));
+    if (contact.linkedin) parts.push('<a href="' + escapeHtml(contact.linkedin) + '" target="_blank" rel="noopener">LinkedIn</a>');
+    if (contact.github) parts.push('<a href="' + escapeHtml(contact.github) + '" target="_blank" rel="noopener">GitHub</a>');
+    return '<span class="contact">' + (parts.join('<br>') || '—') + '</span>';
+  }
+
+  function renderResults(data) {
+    resultsBody.innerHTML = '';
+    const results = data.ranked_results || [];
+
+    summaryLine.textContent =
+      results.length + ' scored, ' + (data.failed || []).length + ' failed, ' +
+      (data.skipped_duplicates || 0) + ' duplicate(s) skipped' +
+      (typeof data.estimated_input_tokens === 'number'
+        ? ' — ~' + data.estimated_input_tokens.toLocaleString() + ' estimated input tokens'
+        : '');
+
+    results.forEach(function (r, i) {
+      const tr = document.createElement('tr');
+      const scoreClass = r.score >= 70 ? 'high' : (r.score < 40 ? 'low' : '');
+      const skills = (r.matched_skills || []).slice(0, 8)
+        .map(function (s) { return '<span class="pill">' + escapeHtml(s) + '</span>'; })
+        .join('');
+      const projectCount = r.project_analysis ? r.project_analysis.count : 0;
+
+      tr.innerHTML =
+        '<td>' + (i + 1) + '</td>' +
+        '<td>' + escapeHtml(r.candidate_name) + '<br><span class="contact">' + escapeHtml(r.filename) + '</span></td>' +
+        '<td class="score ' + scoreClass + '">' + r.score + '%</td>' +
+        '<td>' + renderContact(r.contact) + '</td>' +
+        '<td>' + skills + '</td>' +
+        '<td>' + projectCount + '</td>';
+      resultsBody.appendChild(tr);
+    });
+
+    resultsPanel.style.display = results.length ? 'block' : 'none';
+
+    failedBody.innerHTML = '';
+    const failed = data.failed || [];
+    failed.forEach(function (f) {
+      const div = document.createElement('div');
+      div.className = 'failed-item';
+      div.innerHTML = '<span class="fname">' + escapeHtml(f.filename) + '</span> — ' +
+        '<span class="reason">' + escapeHtml(f.error) + '</span>';
+      failedBody.appendChild(div);
+    });
+    failedPanel.style.display = failed.length ? 'block' : 'none';
+  }
+
+  submitBtn.addEventListener('click', async function () {
+    const jobDescription = jobDescriptionInput.value.trim();
+    const files = resumeFilesInput.files;
+
+    if (!jobDescription) { setStatus('Job description is required.', true); return; }
+    if (!files || files.length === 0) { setStatus('Select at least one resume file.', true); return; }
+    if (files.length > 50) { setStatus('Max 50 resumes per batch.', true); return; }
+
+    const apiKey = apiKeyInput.value.trim();
+    try {
+      if (apiKey) localStorage.setItem('resumeScreeningApiKey', apiKey);
+    } catch (e) { /* ignore */ }
+
+    const formData = new FormData();
+    for (let i = 0; i < files.length; i++) formData.append('files', files[i]);
+
+    const params = new URLSearchParams({ job_description: jobDescription });
+    if (jobTitleInput.value.trim()) params.set('job_title', jobTitleInput.value.trim());
+
+    submitBtn.disabled = true;
+    setStatus('Scoring ' + files.length + ' resume(s)... this can take a while against a local LLM.', false);
+    resultsPanel.style.display = 'none';
+    failedPanel.style.display = 'none';
+
+    try {
+      const headers = {};
+      if (apiKey) headers['X-API-Key'] = apiKey;
+
+      const resp = await fetch('/batch_match?' + params.toString(), {
+        method: 'POST',
+        headers: headers,
+        body: formData,
+      });
+
+      if (resp.status === 401) {
+        setStatus('Unauthorized — check the API key.', true);
+        return;
+      }
+      if (!resp.ok) {
+        const body = await resp.json().catch(function () { return {}; });
+        setStatus('Request failed (' + resp.status + '): ' + (body.detail || resp.statusText), true);
+        return;
+      }
+
+      const data = await resp.json();
+      renderResults(data);
+      setStatus('Done.', false);
+    } catch (err) {
+      setStatus('Network error: ' + err.message, true);
+    } finally {
+      submitBtn.disabled = false;
+    }
+  });
+})();
+</script>
+
+</body>
+</html>

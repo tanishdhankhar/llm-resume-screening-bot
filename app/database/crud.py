@@ -5,12 +5,17 @@ from datetime import datetime
 
 class CandidateCRUD:
     @staticmethod
-    def get_or_create(db: Session, email: str = None, name: str = "Unknown") -> Candidate:
+    def get_or_create(db: Session, email: str = None, phone: str = None, name: str = "Unknown") -> Candidate:
         if email:
             candidate = db.query(Candidate).filter(Candidate.email == email).first()
             if candidate:
                 return candidate
-        candidate = Candidate(email=email, name=name)
+        if phone:
+            # Fallback dedup key for resumes with no (or a different) email on file.
+            candidate = db.query(Candidate).filter(Candidate.phone == phone).first()
+            if candidate:
+                return candidate
+        candidate = Candidate(email=email, phone=phone, name=name)
         db.add(candidate)
         db.commit()
         db.refresh(candidate)
@@ -33,8 +38,9 @@ class ResumeCRUD:
         return db.query(Resume).filter(Resume.file_hash == file_hash).first()
     
     @staticmethod
-    def create(db: Session, candidate_id: int, filename: str, file_hash: str, 
-               raw_text: str, analysis_result: dict) -> Resume:
+    def create(db: Session, candidate_id: int, filename: str, file_hash: str,
+               raw_text: str, analysis_result: dict, raw_llm_output: dict = None,
+               llm_model: str = None) -> Resume:
         resume = Resume(
             candidate_id=candidate_id,
             filename=filename,
@@ -46,7 +52,9 @@ class ResumeCRUD:
             core_skills=analysis_result.get("core_skills"),
             total_years_experience=analysis_result.get("total_years_experience", 0),
             is_analyzed=True,
-            analyzed_at=datetime.utcnow()
+            analyzed_at=datetime.utcnow(),
+            raw_llm_output=raw_llm_output,
+            llm_model=llm_model,
         )
         db.add(resume)
         db.commit()
@@ -55,13 +63,16 @@ class ResumeCRUD:
 
 class JobPostingCRUD:
     @staticmethod
-    def create(db: Session, title: str, description: str, job_analysis: dict) -> JobPosting:
+    def create(db: Session, title: str, description: str, job_analysis: dict,
+               raw_llm_output: dict = None, llm_model: str = None) -> JobPosting:
         job = JobPosting(
             title=title,
             description=description,
             primary_domain=job_analysis.get("primary_domain"),
             required_skills=job_analysis.get("required_skills"),
-            min_years=job_analysis.get("min_years", 0)
+            min_years=job_analysis.get("min_years", 0),
+            raw_llm_output=raw_llm_output,
+            llm_model=llm_model,
         )
         db.add(job)
         db.commit()
@@ -89,6 +100,7 @@ class ApplicationCRUD:
             app.project_score = match_result["breakdown"]["project_score"]
             app.matched_skills = match_result["matched_skills"]
             app.project_analysis = match_result.get("project_analysis")
+            app.weights_used = match_result.get("weights_used")
             app.updated_at = datetime.utcnow()
         else:
             app = Application(
@@ -100,7 +112,8 @@ class ApplicationCRUD:
                 experience_match_score=match_result["breakdown"]["experience_match"],
                 project_score=match_result["breakdown"]["project_score"],
                 matched_skills=match_result["matched_skills"],
-                project_analysis=match_result.get("project_analysis")
+                project_analysis=match_result.get("project_analysis"),
+                weights_used=match_result.get("weights_used"),
             )
             db.add(app)
         

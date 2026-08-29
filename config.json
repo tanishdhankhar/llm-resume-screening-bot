@@ -4,6 +4,14 @@
     "model": "llama3.2",
     "base_url": "http://localhost:11434"
   },
+  "matching": {
+    "weights": {
+      "skill_match": 0.45,
+      "experience_match": 0.15,
+      "project_score": 0.40
+    },
+    "max_batch_bytes": 20000000
+  },
   "domain_weights": {
     "frontend": {
       "html": 10,
